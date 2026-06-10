@@ -1,0 +1,71 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+	<title>✋ 웹캠 인형뽑기</title>
+	<meta charset="utf-8">
+	<meta http-equiv="X-UA-Compatible" content="chrome=1, IE=9">
+	<meta name="format-detection" content="telephone=no">
+	<meta name="HandheldFriendly" content="true" />
+	<meta name="robots" content="noindex,nofollow" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+	<meta name="apple-mobile-web-app-title" content="Phaser App">
+	<meta name="viewport" content="initial-scale=1 maximum-scale=1 user-scalable=0 minimal-ui" />
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<link rel="apple-touch-icon" sizes="57x57" href="icons/app_icon_57x57.png">
+	<link rel="apple-touch-icon" sizes="60x60" href="icons/app_icon_60x60.png">
+	<link rel="apple-touch-icon" sizes="72x72" href="icons/app_icon_72x72.png">
+	<link rel="apple-touch-icon" sizes="76x76" href="icons/app_icon_76x76.png">
+	<link rel="apple-touch-icon" sizes="114x114" href="icons/app_icon_114x114.png">
+	<link rel="apple-touch-icon" sizes="120x120" href="icons/app_icon_120x120.png">
+	<link rel="apple-touch-icon" sizes="144x144" href="icons/app_icon_144x144.png">
+	<link rel="apple-touch-icon" sizes="152x152" href="icons/app_icon_152x152.png">
+	<link rel="apple-touch-icon" sizes="256x256" href="icons/app_icon_256x256.png">
+	<link rel="apple-touch-icon" sizes="512x512" href="icons/app_icon_512x512.png">
+	<link rel="apple-touch-icon" sizes="1024x1024" href="icons/app_icon_1024x1024.png">
+	<link rel="stylesheet" href="css/stylesheet.css?v=3" type="text/css" charset="utf-8" />
+	<script src="lib/phaser.js"></script>
+	<script src="src/Boot.js"></script>
+	<script src="src/Preloader.js"></script>
+	<script src="src/MainMenu.js"></script>
+	<script src="src/Game.js?v=4"></script>
+</head>
+<body>
+	<div id="stage">
+		<div id="game"></div>
+
+		<aside id="cam-panel">
+			<h1>✋ 웹캠 인형뽑기</h1>
+			<div id="cam-stage">
+				<video id="cam-video" autoplay playsinline muted></video>
+				<canvas id="cam-overlay"></canvas>
+			</div>
+			<div id="cam-status">웹캠 버튼을 눌러 시작하세요</div>
+			<button id="cam-start">📷 웹캠으로 조작 시작</button>
+			<ul id="cam-help">
+				<li>손을 <b>좌우로</b> 움직여 집게를 이동</li>
+				<li><b>엄지+검지</b>를 오므리면(🤏) 집게가 내려가 잡기</li>
+				<li>웹캠이 없으면 <b>마우스</b>로도 플레이됩니다 (이동: 마우스, 잡기: 클릭)</li>
+			</ul>
+		</aside>
+	</div>
+
+	<div id="orientation"></div>
+
+<script type="text/javascript">
+(function () {
+	var game = new Phaser.Game(700, 840, Phaser.AUTO, 'game');
+	window.game = game;
+
+	game.state.add('Boot', BasicGame.Boot);
+	game.state.add('Preloader', BasicGame.Preloader);
+	game.state.add('MainMenu', BasicGame.MainMenu);
+	game.state.add('Game', BasicGame.Game);
+
+	game.state.start('Boot');
+})();
+</script>
+<script type="module" src="src/HandControl.js"></script>
+
+</body>
+</html>

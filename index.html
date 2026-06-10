@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html lang="ko">
+<head>
+	<meta charset="utf-8">
+	<title>✋ 웹캠 인형뽑기 3D</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+	<link rel="stylesheet" href="css/three.css?v=1" type="text/css" />
+
+	<!-- import map polyfill for older browsers -->
+	<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+	<script type="importmap">
+	{
+		"imports": {
+			"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+			"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+			"cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/+esm"
+		}
+	}
+	</script>
+</head>
+<body>
+	<div id="loading">3D 로딩 중…</div>
+	<div id="scene"></div>
+
+	<div id="hud">
+		<div class="title">✋ 웹캠 인형뽑기 3D</div>
+		<div class="stats">
+			<div class="chip">🧸 뽑은 인형 <b id="caught">0</b>마리</div>
+		</div>
+		<div id="toast"></div>
+	</div>
+
+	<aside id="cam-panel">
+		<h1>✋ 손으로 조작</h1>
+		<div id="cam-stage">
+			<video id="cam-video" autoplay playsinline muted></video>
+			<canvas id="cam-overlay"></canvas>
+		</div>
+		<div id="cam-status">웹캠 버튼을 눌러 시작하세요</div>
+		<button id="cam-start">📷 웹캠으로 조작 시작</button>
+		<ul id="cam-help">
+			<li>손 <b>좌우</b> → 집게 좌우</li>
+			<li>손을 <b>앞으로(카메라 가까이)</b> → 집게 안쪽 / <b>뒤로(멀리)</b> → 집게 앞쪽</li>
+			<li><b>엄지+검지</b> 오므리기(🤏) → 내려서 잡기</li>
+			<li>웹캠 없으면 <b>마우스</b>: 이동=움직임, 잡기=클릭</li>
+		</ul>
+	</aside>
+
+	<script type="module" src="src/claw3d.js?v=8"></script>
+	<script type="module" src="src/HandControl.js?v=2"></script>
+</body>
+</html>
