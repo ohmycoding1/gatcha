@@ -1,0 +1,578 @@
+<title>무한 왁뿌볼</title>
+<style>
+  :root{
+    --bg:#f1eae1; --bg2:#e6dacb;
+    --ink:#33291f; --muted:#8a7b6b;
+    --line:rgba(70,50,30,.12);
+    --surface:rgba(255,255,255,.55);
+    --surface-brd:rgba(255,255,255,.7);
+    --accent:#e0764e;
+    --shadow:rgba(60,40,25,.20);
+    --chip:rgba(255,255,255,.6);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#211b16; --bg2:#141019;
+      --ink:#f3e9de; --muted:#b0a08e;
+      --line:rgba(255,240,220,.12);
+      --surface:rgba(255,255,255,.055);
+      --surface-brd:rgba(255,255,255,.10);
+      --accent:#f0946b;
+      --shadow:rgba(0,0,0,.45);
+      --chip:rgba(255,255,255,.07);
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f1eae1; --bg2:#e6dacb;
+    --ink:#33291f; --muted:#8a7b6b;
+    --line:rgba(70,50,30,.12);
+    --surface:rgba(255,255,255,.55);
+    --surface-brd:rgba(255,255,255,.7);
+    --accent:#e0764e;
+    --shadow:rgba(60,40,25,.20);
+    --chip:rgba(255,255,255,.6);
+  }
+  :root[data-theme="dark"]{
+    --bg:#211b16; --bg2:#141019;
+    --ink:#f3e9de; --muted:#b0a08e;
+    --line:rgba(255,240,220,.12);
+    --surface:rgba(255,255,255,.055);
+    --surface-brd:rgba(255,255,255,.10);
+    --accent:#f0946b;
+    --shadow:rgba(0,0,0,.45);
+    --chip:rgba(255,255,255,.07);
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(120% 90% at 50% 18%, var(--bg) 0%, var(--bg) 45%, var(--bg2) 100%);
+    overflow:hidden;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+  }
+
+  .app{position:fixed;inset:0;display:flex;flex-direction:column}
+
+  /* top bar */
+  .bar{
+    position:relative;z-index:3;
+    display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:16px clamp(14px,4vw,28px);
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .brand .mark{
+    font-size:13px;font-weight:800;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--accent);
+    white-space:nowrap;
+  }
+  .brand .sub{
+    font-size:12.5px;color:var(--muted);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .controls{display:flex;gap:8px;flex:0 0 auto}
+  button.ctrl{
+    font:inherit;font-size:13px;font-weight:600;color:var(--ink);
+    display:inline-flex;align-items:center;gap:7px;
+    padding:9px 14px;border-radius:999px;cursor:pointer;
+    background:var(--surface);border:1px solid var(--surface-brd);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:transform .12s ease, background .2s ease, border-color .2s ease;
+  }
+  button.ctrl:hover{transform:translateY(-1px)}
+  button.ctrl:active{transform:translateY(0) scale(.97)}
+  button.ctrl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button.ctrl .ico{width:16px;height:16px;display:block}
+  button.ctrl.off{color:var(--muted)}
+
+  /* stage */
+  .stage{position:relative;flex:1 1 auto;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  .hint{
+    position:absolute;left:50%;bottom:clamp(96px,16vh,150px);
+    transform:translateX(-50%);
+    z-index:2;pointer-events:none;text-align:center;
+    color:var(--muted);font-size:14px;line-height:1.5;
+    padding:10px 16px;border-radius:14px;
+    background:var(--chip);border:1px solid var(--line);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transition:opacity .5s ease, transform .5s ease;
+  }
+  .hint.hide{opacity:0;transform:translateX(-50%) translateY(8px)}
+  .hint b{color:var(--ink);font-weight:700}
+
+  /* bottom dock */
+  .dock{
+    position:relative;z-index:3;
+    display:flex;flex-direction:column;align-items:center;gap:12px;
+    padding:0 20px clamp(20px,5vh,40px);
+  }
+  .meter{
+    width:min(420px,72vw);height:7px;border-radius:999px;
+    background:var(--line);overflow:hidden;
+  }
+  .meter > i{
+    display:block;height:100%;width:0%;border-radius:999px;
+    background:var(--accent);
+    transition:width .12s linear;
+  }
+  .counter{
+    display:flex;align-items:baseline;gap:9px;
+    color:var(--muted);font-size:13.5px;
+  }
+  .counter .n{
+    font-size:19px;font-weight:800;color:var(--ink);
+    font-variant-numeric:tabular-nums;
+    transition:transform .18s cubic-bezier(.2,1.4,.4,1);
+  }
+  .counter .n.pop{transform:scale(1.35)}
+  .counter .color-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:3px 10px;border-radius:999px;
+    background:var(--chip);border:1px solid var(--line);
+    font-size:12px;color:var(--ink);font-weight:600;
+  }
+  .counter .dot{width:9px;height:9px;border-radius:50%}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition-duration:.001ms !important}
+  }
+</style>
+
+<div class="app">
+  <div class="bar">
+    <div class="brand">
+      <span class="mark">무한 왁뿌볼</span>
+      <span class="sub">누르고 문질러서 왁스를 빠작빠작 부수기</span>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" title="소리 켜기/끄기">
+        <svg class="ico" id="soundIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span id="soundLbl">소리</span>
+      </button>
+      <button class="ctrl" id="newBtn" title="새 볼로 교체">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <span>새 볼</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="hint" id="hint">화면의 <b>왁스 볼</b>을 누르고 문질러 보세요 · 다 부수면 새 볼이 나와요</div>
+  </div>
+
+  <div class="dock">
+    <div class="meter"><i id="meterFill"></i></div>
+    <div class="counter">
+      <span class="color-tag"><span class="dot" id="tagDot"></span><span id="tagName">복숭아</span></span>
+      <span>부순 볼</span><span class="n" id="count">0</span><span>개</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- palettes: matte wax over glossy core -------------------------------
+  const PALETTES = [
+    { name:"복숭아", wax:"#ffd8c0", core:"#ff9770" },
+    { name:"민트",   wax:"#c8efdf", core:"#4ec6a2" },
+    { name:"라벤더", wax:"#e2d6f6", core:"#a487e2" },
+    { name:"버터",   wax:"#fbe9ad", core:"#f2c336" },
+    { name:"로즈",   wax:"#fbcedb", core:"#ef7ba1" },
+    { name:"하늘",   wax:"#cfe3fb", core:"#6fabee" },
+  ];
+
+  // ---- color helpers ------------------------------------------------------
+  function hex2rgb(h){h=h.replace("#","");return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16)};}
+  function mix(a,b,t){const x=hex2rgb(a),y=hex2rgb(b);return `rgb(${Math.round(x.r+(y.r-x.r)*t)},${Math.round(x.g+(y.g-x.g)*t)},${Math.round(x.b+(y.b-x.b)*t)})`;}
+  function rgba(h,a){const c=hex2rgb(h);return `rgba(${c.r},${c.g},${c.b},${a})`;}
+
+  // deterministic-ish rng (no Math.random ban here, it's a browser)
+  const rnd = () => Math.random();
+
+  // ---- DOM ----------------------------------------------------------------
+  const stage   = document.getElementById("stage");
+  const cv      = document.getElementById("cv");
+  const ctx     = cv.getContext("2d");
+  const hintEl  = document.getElementById("hint");
+  const meterEl = document.getElementById("meterFill");
+  const countEl = document.getElementById("count");
+  const tagDot  = document.getElementById("tagDot");
+  const tagName = document.getElementById("tagName");
+  const soundBtn= document.getElementById("soundBtn");
+  const soundLbl= document.getElementById("soundLbl");
+  const newBtn  = document.getElementById("newBtn");
+
+  // ---- state --------------------------------------------------------------
+  let W=0,H=0,dpr=1;
+  let R=0, D=0, ox=0, oy=0, cxS=0, cyS=0;   // ball radius, offscreen size, offset, stage center
+  let flakes=[];                             // normalized-coordinate wax pieces
+  let crackedCount=0, total=0;
+  let ballsSmashed=0;
+  let palIndex=0, pal=PALETTES[0];
+  let ballAlpha=1;                           // fade-in of a fresh ball
+  let finishing=false, finishQueue=[], finishTimer=0;
+  let started=false;
+
+  // offscreen layers
+  const coreCv=document.createElement("canvas");
+  const waxCv =document.createElement("canvas");
+  const coreCx=coreCv.getContext("2d");
+  const waxCx =waxCv.getContext("2d");
+
+  const particles=[];
+
+  // ---- audio --------------------------------------------------------------
+  let AC=null, master=null, noiseBuf=null, muted=false, lastCrackle=0;
+  function initAudio(){
+    if(AC) return;
+    try{
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain(); master.gain.value=muted?0:0.9; master.connect(AC.destination);
+      const len=Math.floor(AC.sampleRate*0.25);
+      noiseBuf=AC.createBuffer(1,len,AC.sampleRate);
+      const d=noiseBuf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    }catch(e){ AC=null; }
+  }
+  function crackle(intensity){
+    if(!AC||muted) return;
+    const now=AC.currentTime;
+    if(now-lastCrackle<0.014) return;
+    lastCrackle=now;
+    const src=AC.createBufferSource(); src.buffer=noiseBuf;
+    src.playbackRate.value=0.8+Math.random()*1.1;
+    const bp=AC.createBiquadFilter(); bp.type="bandpass";
+    bp.frequency.value=1600+Math.random()*2600; bp.Q.value=0.9+Math.random()*1.4;
+    const g=AC.createGain();
+    const peak=Math.min(0.32,0.12+intensity*0.05);
+    g.gain.setValueAtTime(0.0001,now);
+    g.gain.exponentialRampToValueAtTime(peak,now+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0006,now+0.06+Math.random()*0.06);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(now); src.stop(now+0.16);
+  }
+  function thunk(){
+    if(!AC||muted) return;
+    const now=AC.currentTime;
+    const o=AC.createOscillator(); o.type="triangle";
+    o.frequency.setValueAtTime(150,now);
+    o.frequency.exponentialRampToValueAtTime(55,now+0.35);
+    const g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,now);
+    g.gain.exponentialRampToValueAtTime(0.5,now+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008,now+0.45);
+    o.connect(g); g.connect(master);
+    o.start(now); o.stop(now+0.5);
+    for(let i=0;i<6;i++){ setTimeout(()=>crackle(3), i*22); }
+  }
+
+  // ---- flake generation (normalized: ball radius = 1) ---------------------
+  function buildFlakes(){
+    flakes.length=0;
+    const sn=0.078;                 // grid spacing in normalized units
+    const half=sn/2;
+    for(let gy=-1; gy<=1; gy+=sn){
+      for(let gx=-1; gx<=1; gx+=sn){
+        const cx=gx+(rnd()-0.5)*sn*0.55;
+        const cy=gy+(rnd()-0.5)*sn*0.55;
+        if(cx*cx+cy*cy > 0.985) continue;   // keep inside the sphere
+        const verts=[];
+        const base=[[-half,-half],[half,-half],[half,half],[-half,half]];
+        for(const [vx,vy] of base){
+          verts.push({ x:vx+(rnd()-0.5)*sn*0.5, y:vy+(rnd()-0.5)*sn*0.5 });
+        }
+        flakes.push({ cx, cy, verts, l:(rnd()-0.5)*2, cracked:false });
+      }
+    }
+    total=flakes.length; crackedCount=0;
+  }
+
+  // ---- render offscreen layers from current state -------------------------
+  function paintPoly(cx2, fk){
+    const c=D/2;
+    cx2.beginPath();
+    fk.verts.forEach((v,i)=>{
+      const x=c+(fk.cx+v.x)*R, y=c+(fk.cy+v.y)*R;
+      i? cx2.lineTo(x,y): cx2.moveTo(x,y);
+    });
+    cx2.closePath();
+  }
+
+  function renderCore(){
+    coreCx.setTransform(dpr,0,0,dpr,0,0);
+    coreCx.clearRect(0,0,D,D);
+    const c=D/2;
+    coreCx.save();
+    coreCx.beginPath(); coreCx.arc(c,c,R*0.997,0,Math.PI*2); coreCx.clip();
+    const g=coreCx.createRadialGradient(c-R*0.34,c-R*0.36,R*0.05, c,c,R*1.05);
+    g.addColorStop(0, mix(pal.core,"#ffffff",0.55));
+    g.addColorStop(0.28, mix(pal.core,"#ffffff",0.12));
+    g.addColorStop(0.66, pal.core);
+    g.addColorStop(1, mix(pal.core,"#000000",0.42));
+    coreCx.fillStyle=g; coreCx.fillRect(0,0,D,D);
+    // specular highlight
+    const s=coreCx.createRadialGradient(c-R*0.38,c-R*0.42,0, c-R*0.38,c-R*0.42,R*0.5);
+    s.addColorStop(0,"rgba(255,255,255,.75)");
+    s.addColorStop(1,"rgba(255,255,255,0)");
+    coreCx.fillStyle=s; coreCx.fillRect(0,0,D,D);
+    coreCx.restore();
+  }
+
+  function renderWax(){
+    waxCx.setTransform(dpr,0,0,dpr,0,0);
+    waxCx.clearRect(0,0,D,D);
+    const c=D/2;
+    // fill each surviving flake
+    for(const fk of flakes){
+      if(fk.cracked) continue;
+      paintPoly(waxCx,fk);
+      waxCx.fillStyle=pal.wax; waxCx.fill();
+      // subtle per-flake lightness variation
+      waxCx.fillStyle = fk.l>0 ? `rgba(255,255,255,${fk.l*0.05})` : `rgba(0,0,0,${-fk.l*0.045})`;
+      waxCx.fill();
+    }
+    // crackle seams
+    waxCx.lineWidth=1.1; waxCx.strokeStyle="rgba(80,55,35,.16)";
+    for(const fk of flakes){ if(fk.cracked) continue; paintPoly(waxCx,fk); waxCx.stroke(); }
+    // matte speckle (only over wax)
+    waxCx.globalCompositeOperation="source-atop";
+    const spk=Math.floor(D*D/1400);
+    for(let i=0;i<spk;i++){
+      const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*R;
+      const x=c+Math.cos(a)*rr, y=c+Math.sin(a)*rr;
+      waxCx.fillStyle= rnd()<0.5 ? "rgba(255,255,255,.5)" : "rgba(90,60,40,.14)";
+      waxCx.fillRect(x,y,1.2,1.2);
+    }
+    // spherical shading baked onto the wax
+    const g=waxCx.createRadialGradient(c-R*0.36,c-R*0.4,R*0.1, c,c,R*1.06);
+    g.addColorStop(0,"rgba(255,255,255,.42)");
+    g.addColorStop(0.4,"rgba(255,255,255,0)");
+    g.addColorStop(0.82,"rgba(0,0,0,.03)");
+    g.addColorStop(1,"rgba(60,40,20,.22)");
+    waxCx.fillStyle=g; waxCx.fillRect(0,0,D,D);
+    waxCx.globalCompositeOperation="source-over";
+  }
+
+  // ---- crack a flake: punch a hole in the wax, spawn shards ----------------
+  function crackFlake(fk, intensity){
+    fk.cracked=true; crackedCount++;
+    const c=D/2;
+    // erase from wax layer
+    waxCx.globalCompositeOperation="destination-out";
+    paintPoly(waxCx,fk); waxCx.fill();
+    // darken the surviving cut edge
+    waxCx.globalCompositeOperation="source-atop";
+    waxCx.lineWidth=2.2; waxCx.strokeStyle="rgba(70,45,25,.28)";
+    paintPoly(waxCx,fk); waxCx.stroke();
+    waxCx.globalCompositeOperation="source-over";
+    // shards on the main stage
+    const sx=cxS+fk.cx*R, sy=cyS+fk.cy*R;
+    const nShards = reduce?1:2;
+    if(particles.length<160){
+      for(let i=0;i<nShards;i++){
+        const dir=Math.atan2(fk.cy,fk.cx)+(rnd()-0.5)*1.2;
+        const sp=1.4+rnd()*2.6;
+        particles.push({
+          x:sx+(rnd()-0.5)*6, y:sy+(rnd()-0.5)*6,
+          vx:Math.cos(dir)*sp+(rnd()-0.5)*1.2,
+          vy:Math.sin(dir)*sp-1.6-rnd()*1.4,
+          rot:rnd()*6.28, vrot:(rnd()-0.5)*0.5,
+          sz:R*0.055*(0.7+rnd()*0.7), life:0, max:0.5+rnd()*0.35,
+        });
+      }
+    }
+    updateMeter();
+  }
+
+  // brush: crack every uncovered flake within reach
+  function brushAt(px,py){
+    if(finishing) return;
+    // normalized pointer relative to ball centre
+    const nx=(px-cxS)/R, ny=(py-cyS)/R;
+    if(nx*nx+ny*ny > 1.15) return;         // ignore far outside the ball
+    const br=0.115, br2=br*br;
+    let hit=0;
+    for(const fk of flakes){
+      if(fk.cracked) continue;
+      const dx=fk.cx-nx, dy=fk.cy-ny;
+      if(dx*dx+dy*dy<=br2){ crackFlake(fk,hit); hit++; }
+    }
+    if(hit){
+      crackle(hit);
+      if(navigator.vibrate) navigator.vibrate(Math.min(20,6+hit*2));
+      if(crackedCount>=total*0.985) startFinish();
+    }
+  }
+
+  // ---- finishing sweep + new ball -----------------------------------------
+  function startFinish(){
+    if(finishing) return;
+    finishing=true;
+    // order the remainder by distance from a random point for a nice ripple
+    const px=(rnd()-0.5)*1.4, py=(rnd()-0.5)*1.4;
+    finishQueue = flakes.filter(f=>!f.cracked)
+      .sort((a,b)=>((a.cx-px)**2+(a.cy-py)**2)-((b.cx-px)**2+(b.cy-py)**2));
+    finishTimer=0;
+    thunk();
+    ballsSmashed++;
+    countEl.textContent=ballsSmashed;
+    countEl.classList.add("pop");
+    setTimeout(()=>countEl.classList.remove("pop"),200);
+    if(navigator.vibrate) navigator.vibrate([25,18,45]);
+  }
+  function stepFinish(dt){
+    if(!finishing) return;
+    const perFrame=Math.max(6,Math.ceil(finishQueue.length/14));
+    let n=0;
+    while(finishQueue.length && n<perFrame){ crackFlake(finishQueue.shift(),n); n++; }
+    if(n) crackle(4);
+    if(!finishQueue.length){
+      finishTimer+=dt;
+      if(finishTimer>0.35){ finishing=false; newBall(); }
+    }
+  }
+
+  function newBall(){
+    palIndex=(palIndex + 1 + Math.floor(rnd()*(PALETTES.length-1))) % PALETTES.length;
+    pal=PALETTES[palIndex];
+    tagName.textContent=pal.name;
+    tagDot.style.background=pal.core;
+    meterEl.style.background=pal.core;
+    buildFlakes();
+    renderCore(); renderWax();
+    updateMeter();
+    ballAlpha=reduce?1:0;
+  }
+
+  function updateMeter(){
+    meterEl.style.width=(total? (crackedCount/total*100):0).toFixed(1)+"%";
+  }
+
+  // ---- layout -------------------------------------------------------------
+  function resize(){
+    const r=stage.getBoundingClientRect();
+    W=r.width; H=r.height; dpr=Math.min(window.devicePixelRatio||1,2);
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    cv.style.width=W+"px"; cv.style.height=H+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    R=Math.max(90,Math.min(Math.min(W,H)*0.34,300));
+    D=Math.ceil(R*2.22);
+    coreCv.width=waxCv.width=Math.round(D*dpr);
+    coreCv.height=waxCv.height=Math.round(D*dpr);
+    cxS=W/2; cyS=H*0.5;
+    ox=cxS-D/2; oy=cyS-D/2;
+    renderCore(); renderWax();
+  }
+
+  // ---- main loop ----------------------------------------------------------
+  let last=0;
+  function frame(t){
+    const dt=Math.min(0.05,(t-last)/1000||0); last=t;
+    ctx.clearRect(0,0,W,H);
+
+    // contact shadow
+    ctx.save();
+    ctx.translate(cxS, cyS+R*0.98);
+    ctx.scale(1,0.28);
+    const sg=ctx.createRadialGradient(0,0,0,0,0,R*0.95);
+    sg.addColorStop(0, cssShadow(0.9));
+    sg.addColorStop(1, cssShadow(0));
+    ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(0,0,R*0.95,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    if(ballAlpha<1){ ballAlpha=Math.min(1,ballAlpha+dt*3.5); }
+
+    ctx.globalAlpha=ballAlpha;
+    ctx.drawImage(coreCv, ox, oy, D, D);
+    ctx.drawImage(waxCv,  ox, oy, D, D);
+    ctx.globalAlpha=1;
+
+    stepFinish(dt);
+
+    // shards
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      p.life+=dt;
+      if(p.life>=p.max){ particles.splice(i,1); continue; }
+      p.vy+=9.2*dt; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vrot;
+      const k=1-p.life/p.max;
+      ctx.save();
+      ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha=Math.min(1,k*1.4);
+      ctx.fillStyle=pal.wax;
+      const s=p.sz*(0.6+k*0.4);
+      ctx.fillRect(-s/2,-s/2,s,s);
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  function cssShadow(a){
+    const dark=getComputedStyle(document.documentElement).getPropertyValue("--shadow").trim();
+    // --shadow already carries its own alpha; scale it
+    const m=dark.match(/rgba?\(([^)]+)\)/);
+    if(!m) return `rgba(0,0,0,${0.2*a})`;
+    const parts=m[1].split(",").map(s=>s.trim());
+    const base=parts.length>3?parseFloat(parts[3]):1;
+    return `rgba(${parts[0]},${parts[1]},${parts[2]},${(base*a).toFixed(3)})`;
+  }
+
+  // ---- pointer input ------------------------------------------------------
+  const active=new Set();
+  function localPoint(e){
+    const r=cv.getBoundingClientRect();
+    return [e.clientX-r.left, e.clientY-r.top];
+  }
+  function firstTouch(){
+    if(started) return;
+    started=true; initAudio();
+    if(AC && AC.state==="suspended") AC.resume();
+    hintEl.classList.add("hide");
+  }
+  cv.addEventListener("pointerdown",e=>{
+    e.preventDefault(); firstTouch();
+    active.add(e.pointerId);
+    try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    const [x,y]=localPoint(e); brushAt(x,y);
+  });
+  cv.addEventListener("pointermove",e=>{
+    if(!active.has(e.pointerId)) return;
+    // handle coalesced moves for smooth fast drags
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for(const ev of (evs.length?evs:[e])){ const [x,y]=localPoint(ev); brushAt(x,y); }
+  });
+  const release=e=>{ active.delete(e.pointerId); };
+  cv.addEventListener("pointerup",release);
+  cv.addEventListener("pointercancel",release);
+  cv.addEventListener("contextmenu",e=>e.preventDefault());
+
+  // ---- controls -----------------------------------------------------------
+  soundBtn.addEventListener("click",()=>{
+    muted=!muted;
+    initAudio();
+    if(AC){ if(AC.state==="suspended") AC.resume(); master.gain.value=muted?0:0.9; }
+    soundBtn.classList.toggle("off",muted);
+    soundBtn.setAttribute("aria-pressed",String(!muted));
+    soundLbl.textContent=muted?"음소거":"소리";
+    document.getElementById("soundIco").style.opacity=muted?0.5:1;
+  });
+  newBtn.addEventListener("click",()=>{ firstTouch(); if(!finishing) newBall(); });
+
+  // ---- boot ---------------------------------------------------------------
+  let rt;
+  window.addEventListener("resize",()=>{ clearTimeout(rt); rt=setTimeout(resize,120); });
+  tagName.textContent=pal.name; tagDot.style.background=pal.core; meterEl.style.background=pal.core;
+  buildFlakes();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
