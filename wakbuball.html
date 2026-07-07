@@ -102,7 +102,6 @@
   .meter{flex:1;height:9px;border-radius:999px;background:var(--line);overflow:hidden}
   .meter > i{display:block;height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width .09s linear}
 
-  /* dex modal */
   .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;
     background:rgba(20,14,10,.4);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   .modal.open{display:flex}
@@ -138,7 +137,7 @@
     <div class="brand">
       <span class="em">빠자작</span>
       <span class="mark">왁뿌볼</span>
-      <span class="sub">꾹 눌러 으깨고 · 굴리고 · 색을 모아요</span>
+      <span class="sub">문질러 왁스 깨고 · 굴리고 · 숨은 색 모으기</span>
     </div>
     <div class="controls">
       <button class="ctrl" id="dexBtn" title="도감 열기">
@@ -155,7 +154,7 @@
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
     <div class="toast" id="toast"></div>
-    <div class="hint" id="hint">왁뿌볼을 <b>꾹 눌러</b> 으깨보세요 · 좌우로 <b>굴리면</b> 회전 · 계속 부수면 <b>새 색</b>이 나와요</div>
+    <div class="hint" id="hint">왁뿌볼을 <b>문질러</b> 겉왁스를 빠작빠작 깨보세요 · 좌우로 <b>굴리면</b> 회전 · 다 벗기면 <b>숨은 색</b>이 나와요</div>
   </div>
 
   <div class="dock">
@@ -165,7 +164,7 @@
       <button data-mode="2">스퀴시</button>
     </div>
     <div class="meterwrap">
-      <span class="lbl">부수기</span>
+      <span class="lbl">벗기기</span>
       <div class="meter"><i id="meterFill"></i></div>
     </div>
   </div>
@@ -180,7 +179,7 @@
     </header>
     <div class="grid" id="dexGrid"></div>
     <footer>
-      <span class="note">부술수록 새로운 색이 나와요</span>
+      <span class="note">왁스를 벗길 때마다 숨은 색이 나와요</span>
       <button class="reset" id="dexReset">도감 초기화</button>
     </footer>
   </div>
@@ -199,7 +198,6 @@
     epic:  { label:"에픽", color:"#b25ce0", w:0.06 },
   };
   const COLORS = [
-    // common
     {id:"peach",name:"복숭아",r:"common",hex:"#ff9770"},
     {id:"mint",name:"민트",r:"common",hex:"#4ec6a2"},
     {id:"lav",name:"라벤더",r:"common",hex:"#a487e2"},
@@ -210,7 +208,6 @@
     {id:"soda",name:"소다",r:"common",hex:"#66d0e0"},
     {id:"cream",name:"크림",r:"common",hex:"#efd9a3"},
     {id:"matcha",name:"말차",r:"common",hex:"#9bbf5a"},
-    // rare
     {id:"grapefruit",name:"자몽",r:"rare",hex:"#ff5e6c"},
     {id:"grape",name:"청포도",r:"rare",hex:"#b6d957"},
     {id:"blueberry",name:"블루베리",r:"rare",hex:"#5b6fd6"},
@@ -218,7 +215,6 @@
     {id:"neon",name:"네온핑크",r:"rare",hex:"#ff3ea5"},
     {id:"midnight",name:"미드나잇",r:"rare",hex:"#3b3b6d"},
     {id:"lime",name:"라임",r:"rare",hex:"#c6f24e"},
-    // epic (gradient)
     {id:"aurora",name:"오로라",r:"epic",stops:["#7ef9c0","#7aa9ff","#c78bff"]},
     {id:"rainbow",name:"무지개",r:"epic",stops:["#ff7a7a","#ffe27a","#7affa0","#7ab8ff","#c78bff"]},
     {id:"galaxy",name:"갤럭시",r:"epic",stops:["#3a2b6a","#7a3fb5","#e07ae0"]},
@@ -227,9 +223,8 @@
   ];
   COLORS.forEach(c=>{
     c.css = c.stops ? `linear-gradient(135deg,${c.stops.join(",")})` : c.hex;
-    c.rep = c.stops ? c.stops[Math.floor(c.stops.length/2)] : c.hex; // representative
+    c.rep = c.stops ? c.stops[Math.floor(c.stops.length/2)] : c.hex;
   });
-  const byId = Object.fromEntries(COLORS.map(c=>[c.id,c]));
   const TOTAL = COLORS.length;
 
   // ============ persistence ================================================
@@ -238,11 +233,10 @@
   try{ const s=localStorage.getItem(KEY); if(s) dex=new Set(JSON.parse(s)); }catch(_){}
   const saveDex=()=>{ try{ localStorage.setItem(KEY,JSON.stringify([...dex])); }catch(_){} };
 
-  // ============ modes ======================================================
+  // ============ texture modes ==============================================
   const MODES = [
-    // name        stiff  damp  smooth pressK squish  transl  wobble
     {n:"말랑이", stiff:170, damp:5.2, smooth:44, pressK:120, squish:1.00, transl:0.0},
-    {n:"슬랑이", stiff:78,  damp:3.0, smooth:60, pressK:80,  squish:1.42, transl:0.32},
+    {n:"슬랑이", stiff:78,  damp:3.0, smooth:60, pressK:80,  squish:1.42, transl:0.34},
     {n:"스퀴시", stiff:250, damp:8.6, smooth:34, pressK:150, squish:0.82, transl:0.0},
   ];
   let mode=0;
@@ -253,23 +247,27 @@
   const hintEl=$("hint"), toastEl=$("toast"), meterEl=$("meterFill");
   const dexBadge=$("dexBadge"), soundBtn=$("soundBtn"), soundLbl=$("soundLbl");
 
-  // ============ state ======================================================
+  // ============ ball state =================================================
   let W=0,H=0,dpr=1, cx=0,cy=0, R=0;
   const N=104, dth=TAU/N;
-  const rad=new Float32Array(N), vel=new Float32Array(N);
-  const th=new Float32Array(N);
+  const rad=new Float32Array(N), vel=new Float32Array(N), th=new Float32Array(N);
   for(let i=0;i<N;i++){ th[i]=i*dth; rad[i]=1; }
   let restArea=0;
   let spin=0, spinVel=0;
-  let current=byId.peach;         // current ball color
-  let squishE=0;                  // smash gauge energy
-  const SMASH=2.4;
-  let started=false, popFlash=0;
+  let reward=null;                 // hidden color under the wax
+  let flakes=[], total=0, crackedCount=0;
+  let phase="play";                // play | reveal
+  let revealT=0, popFlash=0;
+  const REVEAL_AT=0.8;             // fraction of wax removed to auto-open
+  let started=false;
   const particles=[];
-  const pointers=new Map();       // id -> {ang,dist,indent,held,px,py,lastx}
+  const pointers=new Map();
+
+  // wax appearance (neutral mystery coating)
+  const WAX_TOP="#f4ede1", WAX_MID="#e7ddcc", WAX_BOT="#d0c2ab", WAX_SEAM="rgba(120,100,74,.45)";
 
   // ============ audio ======================================================
-  let AC=null,master=null,noiseBuf=null,muted=false,lastSquish=0;
+  let AC=null,master=null,noiseBuf=null,muted=false,lastCrackle=0,lastSquish=0;
   function initAudio(){
     if(AC) return;
     try{
@@ -279,17 +277,29 @@
       const d=noiseBuf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
     }catch(e){AC=null;}
   }
-  function squishSound(intensity){
+  function crackle(intensity){          // bright wax snap 빠작
     if(!AC||muted) return; const now=AC.currentTime;
-    if(now-lastSquish<0.05) return; lastSquish=now;
-    const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=0.6+Math.random()*0.5;
-    const lp=AC.createBiquadFilter(); lp.type="lowpass";
-    lp.frequency.setValueAtTime(1400,now); lp.frequency.exponentialRampToValueAtTime(380,now+0.13); lp.Q.value=6;
+    if(now-lastCrackle<0.013) return; lastCrackle=now;
+    const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=0.9+Math.random()*1.2;
+    const bp=AC.createBiquadFilter(); bp.type="bandpass";
+    bp.frequency.value=1800+Math.random()*2800; bp.Q.value=0.9+Math.random()*1.5;
     const g=AC.createGain();
+    const peak=Math.min(0.32,0.11+intensity*0.05);
     g.gain.setValueAtTime(0.0001,now);
-    g.gain.exponentialRampToValueAtTime(Math.min(0.3,0.12+intensity*0.12),now+0.012);
-    g.gain.exponentialRampToValueAtTime(0.0006,now+0.16);
-    src.connect(lp); lp.connect(g); g.connect(master); src.start(now); src.stop(now+0.2);
+    g.gain.exponentialRampToValueAtTime(peak,now+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0006,now+0.05+Math.random()*0.05);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(now); src.stop(now+0.14);
+  }
+  function squishSound(){               // soft low squish under the crackle
+    if(!AC||muted) return; const now=AC.currentTime;
+    if(now-lastSquish<0.08) return; lastSquish=now;
+    const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=0.5+Math.random()*0.3;
+    const lp=AC.createBiquadFilter(); lp.type="lowpass";
+    lp.frequency.setValueAtTime(1000,now); lp.frequency.exponentialRampToValueAtTime(320,now+0.12); lp.Q.value=5;
+    const g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.12,now+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0006,now+0.15);
+    src.connect(lp); lp.connect(g); g.connect(master); src.start(now); src.stop(now+0.18);
   }
   function boing(){
     if(!AC||muted) return; const now=AC.currentTime;
@@ -298,32 +308,28 @@
     o.frequency.exponentialRampToValueAtTime(430,now+0.05);
     o.frequency.exponentialRampToValueAtTime(200,now+0.16);
     const g=AC.createGain();
-    g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.22,now+0.02);
+    g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.2,now+0.02);
     g.gain.exponentialRampToValueAtTime(0.0006,now+0.2);
     o.connect(g); g.connect(master); o.start(now); o.stop(now+0.22);
   }
   function popSound(){
     if(!AC||muted) return; const now=AC.currentTime;
-    const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=1.4;
-    const bp=AC.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1800; bp.Q.value=0.8;
-    const g=AC.createGain(); g.gain.setValueAtTime(0.4,now); g.gain.exponentialRampToValueAtTime(0.0005,now+0.18);
-    src.connect(bp); bp.connect(g); g.connect(master); src.start(now); src.stop(now+0.2);
+    const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=1.5;
+    const bp=AC.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=2000; bp.Q.value=0.7;
+    const g=AC.createGain(); g.gain.setValueAtTime(0.42,now); g.gain.exponentialRampToValueAtTime(0.0005,now+0.2);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(now); src.stop(now+0.22);
     const o=AC.createOscillator(); o.type="triangle";
-    o.frequency.setValueAtTime(400,now); o.frequency.exponentialRampToValueAtTime(1100,now+0.14);
+    o.frequency.setValueAtTime(420,now); o.frequency.exponentialRampToValueAtTime(1150,now+0.14);
     const g2=AC.createGain(); g2.gain.setValueAtTime(0.0001,now);
-    g2.gain.exponentialRampToValueAtTime(0.25,now+0.02); g2.gain.exponentialRampToValueAtTime(0.0006,now+0.22);
-    o.connect(g2); g2.connect(master); o.start(now); o.stop(now+0.24);
+    g2.gain.exponentialRampToValueAtTime(0.25,now+0.02); g2.gain.exponentialRampToValueAtTime(0.0006,now+0.24);
+    o.connect(g2); g2.connect(master); o.start(now); o.stop(now+0.26);
   }
 
   // ============ color helpers ==============================================
   function hex2rgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
   function mix(a,b,t){const x=hex2rgb(a),y=hex2rgb(b);return `rgb(${x[0]+(y[0]-x[0])*t|0},${x[1]+(y[1]-x[1])*t|0},${x[2]+(y[2]-x[2])*t|0})`;}
-  function ballFill(g,c){
-    // returns a canvas gradient for the ball body
-    if(c.stops){
-      c.stops.forEach((s,i)=> g.addColorStop(i/(c.stops.length-1), s));
-      return;
-    }
+  function coreFill(g,c){
+    if(c.stops){ c.stops.forEach((s,i)=> g.addColorStop(i/(c.stops.length-1), s)); return; }
     g.addColorStop(0, mix(c.hex,"#ffffff",0.5));
     g.addColorStop(0.35, mix(c.hex,"#ffffff",0.12));
     g.addColorStop(0.72, c.hex);
@@ -333,31 +339,107 @@
   // ============ gacha ======================================================
   function pickReward(){
     const roll=Math.random();
-    let rar = roll<RARITY.epic.w ? "epic" : roll<RARITY.epic.w+RARITY.rare.w ? "rare" : "common";
+    const rar = roll<RARITY.epic.w ? "epic" : roll<RARITY.epic.w+RARITY.rare.w ? "rare" : "common";
     const pool=COLORS.filter(c=>c.r===rar);
     return pool[(Math.random()*pool.length)|0];
   }
-  function smash(){
-    const reward=pickReward();
+
+  // ============ wax flakes (polar-anchored, ride the deform) ===============
+  function buildFlakes(){
+    flakes=[]; crackedCount=0;
+    let ring=0;
+    for(let rho=0.12; rho<=1.0001; rho+=0.11, ring++){
+      const na=Math.max(6, Math.round(rho*46));
+      const aStep=TAU/na, off=ring*0.37;
+      const t=0.058;                          // half radial thickness
+      for(let k=0;k<na;k++){
+        const baseA=k*aStep+off+(Math.random()-0.5)*aStep*0.25;
+        const cr=rho+(Math.random()-0.5)*0.03;
+        const ha=aStep*0.5;
+        const corners=[[-ha,-t],[ha,-t],[ha,t],[-ha,t]];
+        const v=corners.map(([da,dr])=>({
+          ang: baseA+da+(Math.random()-0.5)*aStep*0.28,
+          rho: Math.min(1.04, Math.max(0.02, cr+dr+(Math.random()-0.5)*0.028)),
+        }));
+        flakes.push({ang:baseA, rho:cr, v, cracked:false});
+      }
+    }
+    total=flakes.length;
+  }
+  function radAt(ang){
+    let x=((ang%TAU)+TAU)%TAU/dth;
+    const i0=Math.floor(x)%N, i1=(i0+1)%N, f=x-Math.floor(x);
+    return rad[i0]*(1-f)+rad[i1]*f;
+  }
+  function mapVert(ang,rho){
+    const surfR=Math.min(radAt(ang),1.85)*R;
+    const rr=Math.min(rho,1.0)*surfR;
+    return [cx+Math.cos(ang)*rr, cy+Math.sin(ang)*rr];
+  }
+
+  // ============ cracking ===================================================
+  function crackAt(x,y){
+    if(phase!=="play") return;
+    const dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy), a=Math.atan2(dy,dx);
+    if(d > radAt(a)*R*1.08) return;              // outside the ball
+    const br=R*0.17, br2=br*br; let hit=0;
+    for(const f of flakes){
+      if(f.cracked) continue;
+      const p=mapVert(f.ang,f.rho);
+      const ex=p[0]-x, ey=p[1]-y;
+      if(ex*ex+ey*ey<=br2){ crackFlake(f,hit); hit++; }
+    }
+    if(hit){
+      crackle(hit); squishSound();
+      if(navigator.vibrate) navigator.vibrate(Math.min(24,6+hit*2));
+      if(crackedCount/total>=REVEAL_AT) startReveal();
+    }
+  }
+  function crackFlake(f,hit){
+    f.cracked=true; crackedCount++;
+    const p=mapVert(f.ang,f.rho);
+    if(particles.length<170){
+      const n=reduce?1:2;
+      for(let i=0;i<n;i++){
+        const dir=f.ang+(Math.random()-0.5)*1.1, sp=1.3+Math.random()*2.6;
+        particles.push({x:p[0],y:p[1],vx:Math.cos(dir)*sp+(Math.random()-0.5),
+          vy:Math.sin(dir)*sp-1.5-Math.random()*1.2, rot:Math.random()*TAU,vrot:(Math.random()-0.5)*0.5,
+          sz:R*0.05*(0.7+Math.random()*0.7), life:0, max:0.45+Math.random()*0.3, wax:true});
+      }
+    }
+    meterEl.style.width=(crackedCount/total*100).toFixed(1)+"%";
+  }
+
+  // ============ reveal / new ball ==========================================
+  function startReveal(){
+    if(phase!=="play") return;
+    phase="reveal"; revealT=0; popFlash=1;
+    // crack the rest in a burst
+    for(const f of flakes){ if(!f.cracked){ f.cracked=true; crackedCount++;
+      const p=mapVert(f.ang,f.rho);
+      if(particles.length<220){ const dir=f.ang, sp=2+Math.random()*4;
+        particles.push({x:p[0],y:p[1],vx:Math.cos(dir)*sp,vy:Math.sin(dir)*sp-2,rot:Math.random()*TAU,
+          vrot:(Math.random()-0.5)*0.6,sz:R*0.05*(0.7+Math.random()*0.7),life:0,max:0.5+Math.random()*0.3,wax:true}); }
+    }}
+    meterEl.style.width="100%";
+    // reward burst in its own color
+    const col=reward.rep, nb=reduce?16:40;
+    for(let i=0;i<nb;i++){ const a=Math.random()*TAU, sp=3+Math.random()*7;
+      particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,rot:Math.random()*TAU,
+        vrot:(Math.random()-0.5)*0.6,sz:R*0.06*(0.6+Math.random()*0.9),life:0,max:0.6+Math.random()*0.5,col}); }
+    for(let i=0;i<N;i++){ vel[i]+=7; }
+    popSound(); if(navigator.vibrate) navigator.vibrate([30,25,60]);
     const isNew=!dex.has(reward.id);
     dex.add(reward.id); saveDex(); updateDexBadge();
-    popSound(); popFlash=1;
-    if(navigator.vibrate) navigator.vibrate([30,25,60]);
-    burst(reward);
-    current=reward; squishE=0;
-    // kick the ball with an outward pulse
-    for(let i=0;i<N;i++){ vel[i]+=7; }
     showToast(reward,isNew);
     hintEl.classList.add("hide");
   }
-  function burst(c){
-    const col=c.rep; const n=reduce?14:34;
-    for(let i=0;i<n;i++){
-      const a=Math.random()*TAU, sp=3+Math.random()*7;
-      particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,
-        rot:Math.random()*TAU,vrot:(Math.random()-0.5)*0.6,
-        sz:R*0.06*(0.6+Math.random()*0.9),life:0,max:0.6+Math.random()*0.5,col});
-    }
+  function newBall(){
+    reward=pickReward();
+    for(let i=0;i<N;i++){ rad[i]=1; vel[i]=0; }
+    buildFlakes();
+    meterEl.style.width="0%";
+    phase="play";
   }
 
   // ============ toast ======================================================
@@ -386,64 +468,52 @@
   function angdiff(a,b){ let d=a-b; while(d> Math.PI)d-=TAU; while(d<-Math.PI)d+=TAU; return d; }
   function physics(dt){
     const M=MODES[mode];
-    // update pointer indents
     for(const [id,p] of pointers){
       const target = p.held ? M.squish*0.6*R : 0;
       const k = p.held ? 1-Math.exp(-dt*9) : 1-Math.exp(-dt*13);
       p.indent += (target-p.indent)*k;
-      if(!p.held && p.indent<0.6){ pointers.delete(id); }
+      if(!p.held && p.indent<0.6) pointers.delete(id);
     }
-    // area (current)
     let area=0;
     for(let i=0;i<N;i++){ const j=(i+1)%N; area+=0.5*rad[i]*R*rad[j]*R*Math.sin(dth); }
-    const pf = M.pressK*(restArea-area)/restArea;   // outward when compressed
-    // integrate
+    const pf = M.pressK*(restArea-area)/restArea;
     for(let i=0;i<N;i++){
-      let target=1; // normalized rest
+      let target=1;
       for(const p of pointers.values()){
         if(p.indent<=0.3) continue;
         const da=angdiff(th[i],p.ang);
-        const spread=p.spread;
-        const w=Math.exp(-(da*da)/(2*spread*spread));
+        const w=Math.exp(-(da*da)/(2*p.spread*p.spread));
         target -= w*(p.indent/R);
       }
       const im=(i-1+N)%N, ip=(i+1)%N;
-      let a = M.stiff*(target-rad[i]);
-      a += M.smooth*(rad[im]+rad[ip]-2*rad[i]);
-      a += pf;
+      let a = M.stiff*(target-rad[i]) + M.smooth*(rad[im]+rad[ip]-2*rad[i]) + pf;
       vel[i]+=a*dt;
     }
     const dmp=Math.exp(-M.damp*dt);
-    for(let i=0;i<N;i++){
-      vel[i]*=dmp; rad[i]+=vel[i]*dt;
-      if(rad[i]<0.22)rad[i]=0.22; if(rad[i]>1.9)rad[i]=1.9;
-    }
-    // smash energy from active squish
-    let squ=0; for(const p of pointers.values()){ if(p.held) squ+=p.indent/R; }
-    if(squ>0.15){ squishE+=squ*dt*0.9; }
-    if(squishE>=SMASH) smash();
-    meterEl.style.width=Math.min(100,squishE/SMASH*100).toFixed(1)+"%";
-    // spin inertia
+    for(let i=0;i<N;i++){ vel[i]*=dmp; rad[i]+=vel[i]*dt; if(rad[i]<0.22)rad[i]=0.22; if(rad[i]>1.9)rad[i]=1.9; }
     spin+=spinVel*dt; spinVel*=Math.exp(-2.4*dt);
-    if(popFlash>0) popFlash=Math.max(0,popFlash-dt*2.2);
+    if(popFlash>0) popFlash=Math.max(0,popFlash-dt*2.0);
+    if(phase==="reveal"){ revealT+=dt; if(revealT>0.95) newBall(); }
   }
 
   // ============ render =====================================================
-  function blobPath(scale){
+  function blobPath(){
     const pts=[];
-    for(let i=0;i<N;i++){ const rr=rad[i]*R*scale; pts.push([cx+Math.cos(th[i])*rr, cy+Math.sin(th[i])*rr]); }
+    for(let i=0;i<N;i++){ const rr=rad[i]*R; pts.push([cx+Math.cos(th[i])*rr, cy+Math.sin(th[i])*rr]); }
     ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
     for(let i=0;i<N;i++){
       const p0=pts[(i-1+N)%N],p1=pts[i],p2=pts[(i+1)%N],p3=pts[(i+2)%N];
-      ctx.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6,
-                        p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6, p2[0],p2[1]);
+      ctx.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,
+                        p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1]);
     }
     ctx.closePath();
   }
   function draw(){
     ctx.clearRect(0,0,W,H);
-    // contact shadow — widens as ball flattens (max radius at bottom)
-    let botR=rad[(N*0.25)|0], wide=0; for(let i=0;i<N;i++) wide=Math.max(wide,rad[i]);
+    const M=MODES[mode];
+    let wide=0; for(let i=0;i<N;i++) wide=Math.max(wide,rad[i]);
+
+    // contact shadow
     ctx.save();
     ctx.translate(cx,cy+R*1.02); ctx.scale(wide*1.02,0.26);
     const sg=ctx.createRadialGradient(0,0,0,0,0,R);
@@ -451,59 +521,83 @@
     ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(0,0,R,0,TAU); ctx.fill();
     ctx.restore();
 
-    const M=MODES[mode];
-    // body
-    ctx.save();
-    blobPath(1); ctx.clip();
+    // ---- colored core (revealed through cracks) ----
+    ctx.save(); blobPath(); ctx.clip();
     const g=ctx.createRadialGradient(cx-R*0.34,cy-R*0.36,R*0.05,cx,cy,R*1.15);
-    ballFill(g,current); ctx.fillStyle=g; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
-    // translucency for 슬랑이 (slime) — inner glow
+    coreFill(g,reward); ctx.fillStyle=g; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
     if(M.transl>0){
       const gg=ctx.createRadialGradient(cx,cy,R*0.1,cx,cy,R*1.1);
-      gg.addColorStop(0,`rgba(255,255,255,${0.25*M.transl})`);
-      gg.addColorStop(1,"rgba(255,255,255,0)");
+      gg.addColorStop(0,`rgba(255,255,255,${0.25*M.transl})`); gg.addColorStop(1,"rgba(255,255,255,0)");
       ctx.fillStyle=gg; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
     }
-    // rolling blotches (rotate with spin) — subtle surface shading
-    const base = current.rep;
+    // rolling blotches on the core
+    const base=reward.rep;
     for(let k=0;k<4;k++){
       const a=spin+k*(TAU/4);
       const bx=cx+Math.cos(a)*R*0.5, by=cy+Math.sin(a*0.8)*R*0.32;
       const rg=ctx.createRadialGradient(bx,by,0,bx,by,R*0.6);
-      const shade = k%2 ? mix(base,"#000000",0.16) : mix(base,"#ffffff",0.2);
-      rg.addColorStop(0, shade.replace("rgb","rgba").replace(")",",0.5)"));
-      rg.addColorStop(1, shade.replace("rgb","rgba").replace(")",",0)"));
+      const shade=k%2?mix(base,"#000000",0.16):mix(base,"#ffffff",0.2);
+      rg.addColorStop(0,shade.replace("rgb","rgba").replace(")",",0.5)"));
+      rg.addColorStop(1,shade.replace("rgb","rgba").replace(")",",0)"));
       ctx.fillStyle=rg; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
     }
-    // specular highlight (fixed light) — deforms slightly with top squish
+    ctx.restore();
+
+    // ---- wax coating (uncracked flakes, batched) ----
+    if(crackedCount<total){
+      const wp=new Path2D();
+      for(const f of flakes){
+        if(f.cracked) continue;
+        const a0=mapVert(f.v[0].ang,f.v[0].rho);
+        wp.moveTo(a0[0],a0[1]);
+        for(let i=1;i<4;i++){ const p=mapVert(f.v[i].ang,f.v[i].rho); wp.lineTo(p[0],p[1]); }
+        wp.closePath();
+      }
+      const wg=ctx.createLinearGradient(0,cy-R,0,cy+R);
+      wg.addColorStop(0,WAX_TOP); wg.addColorStop(0.55,WAX_MID); wg.addColorStop(1,WAX_BOT);
+      ctx.fillStyle=wg; ctx.fill(wp);
+      // spherical shading only over wax
+      ctx.save(); ctx.clip(wp);
+      const sh=ctx.createRadialGradient(cx-R*0.36,cy-R*0.4,R*0.1,cx,cy,R*1.1);
+      sh.addColorStop(0,"rgba(255,255,255,.4)"); sh.addColorStop(0.45,"rgba(255,255,255,0)");
+      sh.addColorStop(1,"rgba(60,40,20,.28)");
+      ctx.fillStyle=sh; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
+      // faint iridescent sheen
+      const ir=ctx.createLinearGradient(cx-R,cy-R,cx+R,cy+R);
+      ir.addColorStop(0,"rgba(255,190,230,.10)"); ir.addColorStop(0.5,"rgba(190,230,255,.05)");
+      ir.addColorStop(1,"rgba(210,255,220,.10)");
+      ctx.fillStyle=ir; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4);
+      ctx.restore();
+      // crackle seams
+      ctx.lineWidth=Math.max(1,R*0.012); ctx.strokeStyle=WAX_SEAM; ctx.stroke(wp);
+    }
+
+    // ---- surface highlight (on top of whatever is showing) ----
+    ctx.save(); blobPath(); ctx.clip();
     const topSq=rad[(N*0.75)|0];
-    ctx.save();
-    ctx.translate(cx-R*0.32,cy-R*0.4); ctx.scale(1,topSq*0.9);
+    ctx.save(); ctx.translate(cx-R*0.32,cy-R*0.4); ctx.scale(1,topSq*0.9);
     const sp=ctx.createRadialGradient(0,0,0,0,0,R*0.42);
-    sp.addColorStop(0,"rgba(255,255,255,.8)"); sp.addColorStop(1,"rgba(255,255,255,0)");
+    sp.addColorStop(0,"rgba(255,255,255,.7)"); sp.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=sp; ctx.beginPath(); ctx.arc(0,0,R*0.42,0,TAU); ctx.fill();
     ctx.restore();
-    // small sparkle
-    ctx.fillStyle="rgba(255,255,255,.9)";
+    ctx.fillStyle="rgba(255,255,255,.85)";
     ctx.beginPath(); ctx.arc(cx-R*0.12,cy-R*0.55,R*0.045,0,TAU); ctx.fill();
-    // pop flash
     if(popFlash>0){ ctx.fillStyle=`rgba(255,255,255,${popFlash*0.6})`; ctx.fillRect(cx-R*2,cy-R*2,R*4,R*4); }
     ctx.restore();
 
     // rim light
-    ctx.save(); blobPath(1);
+    ctx.save(); blobPath();
     ctx.lineWidth=Math.max(1.5,R*0.02);
-    ctx.strokeStyle=current.stops?"rgba(255,255,255,.35)":mix(current.hex,"#ffffff",0.55).replace("rgb","rgba").replace(")",",0.5)");
-    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle="rgba(255,255,255,.28)"; ctx.stroke(); ctx.restore();
 
-    // particles
+    // particles (wax flakes + reward confetti)
     for(let i=particles.length-1;i>=0;i--){
       const p=particles[i]; p.life+=1/60; if(p.life>=p.max){particles.splice(i,1);continue;}
       p.vy+=0.35; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vrot; p.vx*=0.99;
       const k=1-p.life/p.max;
       ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.globalAlpha=Math.min(1,k*1.5);
-      ctx.fillStyle=p.col; const s=p.sz*(0.5+k*0.5);
-      roundRect(-s/2,-s/2,s,s,s*0.3); ctx.fill(); ctx.restore();
+      ctx.fillStyle = p.wax ? WAX_MID : p.col;
+      const s=p.sz*(0.5+k*0.5); roundRect(-s/2,-s/2,s,s,s*0.28); ctx.fill(); ctx.restore();
     }
     ctx.globalAlpha=1;
   }
@@ -516,44 +610,39 @@
   }
 
   // ============ loop =======================================================
-  let acc=0, last=0;
+  let acc=0,last=0;
   function frame(t){
     const dtR=Math.min(0.05,(t-last)/1000||0); last=t;
     acc+=dtR; const step=1/120; let guard=0;
-    while(acc>=step && guard<6){ physics(step); acc-=step; guard++; }
+    while(acc>=step&&guard<6){ physics(step); acc-=step; guard++; }
     if(toastT>0){ toastT-=dtR; if(toastT<=0) toastEl.classList.remove("show"); }
     draw();
     requestAnimationFrame(frame);
   }
 
   // ============ input ======================================================
-  function pointFromEvent(e){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
+  function pt(e){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
   function setPointer(id,x,y,held){
-    const dx=x-cx, dy=y-cy, dist=Math.hypot(dx,dy);
+    const dx=x-cx, dy=y-cy, dist=Math.hypot(dx,dy), ang=Math.atan2(dy,dx);
+    const spread = dist<R*0.4 ? 1.5 : 0.75;
     let p=pointers.get(id);
-    const ang=Math.atan2(dy,dx);
-    const spread = dist<R*0.4 ? 1.5 : 0.75;   // central press spreads wide
-    if(!p){ p={ang,dist,indent:0,held,spread,px:x,py:y,lastx:x}; pointers.set(id,p); }
-    else { p.ang=ang; p.dist=dist; p.spread=spread; p.px=x; p.py=y; }
-    p.held=held;
-    return p;
+    if(!p){ p={ang,indent:0,held,spread,lastx:x}; pointers.set(id,p); }
+    else { p.ang=ang; p.spread=spread; }
+    p.held=held; return p;
   }
   function firstTouch(){ if(started)return; started=true; initAudio(); if(AC&&AC.state==="suspended")AC.resume(); hintEl.classList.add("hide"); }
-
   cv.addEventListener("pointerdown",e=>{
     e.preventDefault(); firstTouch();
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
-    const [x,y]=pointFromEvent(e); setPointer(e.pointerId,x,y,true);
-    squishSound(0.4);
+    const [x,y]=pt(e); setPointer(e.pointerId,x,y,true); crackAt(x,y);
   });
   cv.addEventListener("pointermove",e=>{
     const p=pointers.get(e.pointerId); if(!p) return;
-    const [x,y]=pointFromEvent(e);
-    const dx=x-p.lastx; p.lastx=x;
-    spinVel += dx*0.05;                      // horizontal drag → roll
-    if(Math.abs(dx)>2) squishSound(0.2);
-    setPointer(e.pointerId,x,y,true);
-    if(navigator.vibrate && Math.random()<0.15) navigator.vibrate(4);
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    for(const ev of (evs.length?evs:[e])){
+      const [x,y]=pt(ev); const dx=x-p.lastx; p.lastx=x;
+      spinVel+=dx*0.05; setPointer(e.pointerId,x,y,true); crackAt(x,y);
+    }
   });
   function release(e){ const p=pointers.get(e.pointerId); if(p){ p.held=false; boing(); if(navigator.vibrate)navigator.vibrate(8);} }
   cv.addEventListener("pointerup",release);
@@ -562,26 +651,22 @@
 
   // ============ controls ===================================================
   document.querySelectorAll("#modeSeg button").forEach(b=>{
-    b.addEventListener("click",()=>{
-      mode=+b.dataset.mode; firstTouch();
-      document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on",x===b));
-    });
+    b.addEventListener("click",()=>{ mode=+b.dataset.mode; firstTouch();
+      document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on",x===b)); });
   });
   soundBtn.addEventListener("click",()=>{
     muted=!muted; initAudio(); if(AC){ if(AC.state==="suspended")AC.resume(); master.gain.value=muted?0:0.9; }
     soundBtn.classList.toggle("off",muted);
-    soundLbl.textContent=muted?"음소거":"소리";
-    $("soundIco").style.opacity=muted?0.5:1;
+    soundLbl.textContent=muted?"음소거":"소리"; $("soundIco").style.opacity=muted?0.5:1;
   });
 
   // ============ dex modal ==================================================
   const dexModal=$("dexModal"), dexGrid=$("dexGrid"), dexProg=$("dexProg");
   function updateDexBadge(){ dexBadge.textContent=`${dex.size}/${TOTAL}`; }
   function buildDex(){
-    dexProg.textContent=`${dex.size} / ${TOTAL}`;
-    dexGrid.innerHTML="";
+    dexProg.textContent=`${dex.size} / ${TOTAL}`; dexGrid.innerHTML="";
     for(const c of COLORS){
-      const got=dex.has(c.id); const rr=RARITY[c.r];
+      const got=dex.has(c.id), rr=RARITY[c.r];
       const cell=document.createElement("div");
       cell.className="cell"+(got?"":" locked");
       cell.innerHTML=`<span class="orb" style="${got?`background:${c.css}`:""}"></span>`+
@@ -590,21 +675,18 @@
       dexGrid.appendChild(cell);
     }
   }
-  function openDex(){ buildDex(); dexModal.classList.add("open"); }
-  function closeDex(){ dexModal.classList.remove("open"); }
-  $("dexBtn").addEventListener("click",openDex);
-  $("dexClose").addEventListener("click",closeDex);
-  dexModal.addEventListener("click",e=>{ if(e.target===dexModal) closeDex(); });
+  $("dexBtn").addEventListener("click",()=>{ buildDex(); dexModal.classList.add("open"); });
+  $("dexClose").addEventListener("click",()=>dexModal.classList.remove("open"));
+  dexModal.addEventListener("click",e=>{ if(e.target===dexModal) dexModal.classList.remove("open"); });
   $("dexReset").addEventListener("click",()=>{
     if(confirm("도감을 초기화할까요? 모은 색이 모두 사라져요.")){ dex.clear(); saveDex(); updateDexBadge(); buildDex(); }
   });
 
   // ============ boot =======================================================
   let rt; addEventListener("resize",()=>{ clearTimeout(rt); rt=setTimeout(resize,120); });
-  // make the starting color already collected
-  dex.add(current.id); saveDex();
   updateDexBadge();
   resize();
+  newBall();
   requestAnimationFrame(frame);
 })();
 </script>
